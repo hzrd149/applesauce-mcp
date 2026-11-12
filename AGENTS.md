@@ -226,6 +226,18 @@ await new Command()
 
 ## Key Dependencies
 
+### Upgrade constraints
+
+- Keep TypeScript on 6.x while `src/lib/ts-parser.ts` uses the JavaScript
+  compiler API; TypeScript 7.0.2 does not export that API.
+- Keep LanceDB on 0.40.x and Apache Arrow on 18.1.x while using the
+  `@langchain/community@1.1.29` LanceDB adapter; upgrading LanceDB to 0.41.0
+  fails type checking, and the adapter's LanceDB dependency requires Arrow
+  <=18.1.0.
+- After changing `deno.lock`, regenerate `denoDepsHash` in `nix/package.nix`
+  with a fresh dependency build; an existing fixed-output cache can hide a stale
+  hash.
+
 - **Deno standard library**: `@std/path`, `@std/fs`, `@std/crypto`
 - **Cliffy**: CLI framework (`@cliffy/command`, `@cliffy/flags`)
 - **MCP SDK**: `@modelcontextprotocol/sdk` (server, transports, types)

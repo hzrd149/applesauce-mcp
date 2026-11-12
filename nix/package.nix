@@ -11,7 +11,7 @@ let
     inherit version src;
 
     entrypoint = "src/cli.ts";
-    denoDepsHash = "sha256-pJEqgAY7erHRBsjUvPvybaTBiRkJv8STtF5vttU4YRI=";
+    denoDepsHash = "sha256-RkESb+9isE2DWc5v3GAlN63q0h/Eu+YkO/tVE28H1TE=";
     runtimeInputs = [ pkgs.git ];
     runFlags = [ "-P" ];
 
