@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## 0.5.5 - 2026-11-12
+
+- Speed up method indexing with syntax-only TypeScript parsing.
+- Update vector tables incrementally, embedding only changed records and
+  removing stale entries. Existing tables migrate on their next update or
+  rebuild.
+- Add vector indexes for tables with at least 1,000 records.
+- Cache documentation and example metadata with file-change detection.
+- Cache query embeddings across search tools and deduplicate concurrent
+  requests.
+- Update compatible dependencies, Nix inputs, and build tooling.
+
 ## 0.5.4 - 2026-10-20
 
 - Fix the Docker image downloading npm dependencies on every start (and failing
