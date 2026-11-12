@@ -25,6 +25,7 @@ import {
 } from "../const.ts";
 import type { DocChunk, DocSearchResult } from "../types.ts";
 import * as logger from "./logger.ts";
+import { CachedEmbeddings } from "./cached-embeddings.ts";
 
 // ---------------------------------------------------------------------------
 // Connection
@@ -48,6 +49,7 @@ export async function getTable(name: string): Promise<lancedb.Table> {
 }
 
 let embeddingsInstance: Embeddings | null = null;
+let embeddingsPending: Promise<Embeddings> | undefined;
 
 /**
  * Get the embeddings instance based on the configured provider.
@@ -57,7 +59,17 @@ let embeddingsInstance: Embeddings | null = null;
  * @returns Embeddings instance (OllamaEmbeddings or OpenAIEmbeddings)
  * @throws Error if provider is invalid or configuration is missing
  */
-export async function getEmbeddings(): Promise<Embeddings> {
+export function getEmbeddings(): Promise<Embeddings> {
+  if (!embeddingsPending) {
+    embeddingsPending = initializeEmbeddings().catch((error) => {
+      embeddingsPending = undefined;
+      throw error;
+    });
+  }
+  return embeddingsPending;
+}
+
+async function initializeEmbeddings(): Promise<Embeddings> {
   if (embeddingsInstance) {
     return embeddingsInstance;
   }
@@ -121,6 +133,7 @@ export async function getEmbeddings(): Promise<Embeddings> {
     throw new Error("Failed to initialize embeddings instance");
   }
 
+  embeddingsInstance = new CachedEmbeddings(embeddingsInstance);
   return embeddingsInstance;
 }
 

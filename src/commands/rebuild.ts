@@ -1,6 +1,5 @@
 import { Command } from "@cliffy/command";
 import { DirectoryLoader } from "@langchain/classic/document_loaders/fs/directory";
-import { LanceDB } from "@langchain/community/vectorstores/lancedb";
 import { Document } from "@langchain/core/documents";
 import { MarkdownTextSplitter } from "@langchain/textsplitters";
 import { join } from "@std/path";
@@ -11,12 +10,17 @@ import {
   DOCS_CHUNK_SIZE,
   DOCS_ROOT,
   DOCS_TABLE_NAME,
+  EMBEDDING_MODEL,
+  EMBEDDING_PROVIDER,
   EXAMPLES_ROOT,
   EXAMPLES_TABLE_NAME,
   METHODS_TABLE_NAME,
+  OLLAMA_HOST,
+  OPENAI_BASE_URL,
 } from "../const.ts";
 import { isApplesauceRepoValid } from "../lib/git.ts";
 import { getDatabase, getEmbeddings } from "../lib/lancedb.ts";
+import { syncDocuments } from "../lib/ingest.ts";
 import * as logger from "../lib/logger.ts";
 import {
   getAllTypeScriptFiles,
@@ -27,28 +31,32 @@ import {
 import { ExampleLoader } from "../loaders/example.ts";
 import { RelativeTextLoader } from "../loaders/text.ts";
 
-/**
- * Delete a database table if it exists
- * @param tableName - Name of the table to delete
- */
-async function deleteTableIfExists(tableName: string): Promise<void> {
-  try {
-    const db = await getDatabase();
-    const tableNames = await db.tableNames();
-
-    if (tableNames.includes(tableName)) {
-      await db.dropTable(tableName);
-      logger.log(`✓ Deleted existing table: ${tableName}`);
-    } else {
-      logger.log(`ℹ Table "${tableName}" does not exist, skipping deletion`);
-    }
-  } catch (error) {
-    logger.error(`⚠ Failed to delete table ${tableName}:`, error);
-    throw error;
-  }
+async function ingest(
+  table: string,
+  docs: Document[],
+  incremental: boolean,
+): Promise<void> {
+  const configuration = JSON.stringify([
+    EMBEDDING_PROVIDER.toLowerCase(),
+    EMBEDDING_MODEL,
+    EMBEDDING_PROVIDER.toLowerCase() === "ollama"
+      ? OLLAMA_HOST
+      : OPENAI_BASE_URL,
+  ]);
+  const result = await syncDocuments(
+    await getDatabase(),
+    table,
+    docs,
+    getEmbeddings,
+    configuration,
+    !incremental,
+  );
+  logger.log(
+    `✓ ${table}: embedded ${result.embedded}, removed ${result.removed} stale records`,
+  );
 }
 
-export async function rebuildDocs(): Promise<void> {
+export async function rebuildDocs(incremental = false): Promise<void> {
   // Verify repository exists
   if (!await isApplesauceRepoValid()) {
     logger.error(
@@ -56,10 +64,6 @@ export async function rebuildDocs(): Promise<void> {
     );
     Deno.exit(1);
   }
-
-  // Delete existing docs table to prevent duplication
-  logger.log("Deleting existing docs database...");
-  await deleteTableIfExists(DOCS_TABLE_NAME);
 
   logger.log("Reading docs...");
   // Load all .md files from folder recursively
@@ -81,14 +85,10 @@ export async function rebuildDocs(): Promise<void> {
 
   // Add the documents to the table
   logger.log("Adding doc chunks to table...");
-  const embeddings = await getEmbeddings();
-  await LanceDB.fromDocuments(splits, embeddings, {
-    tableName: DOCS_TABLE_NAME,
-    uri: DB_PATH,
-  });
+  await ingest(DOCS_TABLE_NAME, splits, incremental);
 }
 
-export async function rebuildExamples(): Promise<void> {
+export async function rebuildExamples(incremental = false): Promise<void> {
   // Verify repository exists
   if (!await isApplesauceRepoValid()) {
     logger.error(
@@ -96,10 +96,6 @@ export async function rebuildExamples(): Promise<void> {
     );
     Deno.exit(1);
   }
-
-  // Delete existing examples table to prevent duplication
-  logger.log("Deleting existing examples database...");
-  await deleteTableIfExists(EXAMPLES_TABLE_NAME);
 
   logger.log("Rebuilding examples...");
   // Load all .ts/.tsx files from folder recursively using ExampleLoader
@@ -118,16 +114,12 @@ export async function rebuildExamples(): Promise<void> {
 
   // Add the documents to the table (one document per example file)
   logger.log("Adding examples to table...");
-  const embeddings = await getEmbeddings();
-  await LanceDB.fromDocuments(docs, embeddings, {
-    tableName: EXAMPLES_TABLE_NAME,
-    uri: DB_PATH,
-  });
+  await ingest(EXAMPLES_TABLE_NAME, docs, incremental);
 
   logger.log(`✓ Successfully indexed ${docs.length} examples`);
 }
 
-export async function rebuildMethods(): Promise<void> {
+export async function rebuildMethods(incremental = false): Promise<void> {
   // Verify repository exists
   if (!await isApplesauceRepoValid()) {
     logger.error(
@@ -135,10 +127,6 @@ export async function rebuildMethods(): Promise<void> {
     );
     Deno.exit(1);
   }
-
-  // Delete existing methods table to prevent duplication
-  logger.log("Deleting existing methods database...");
-  await deleteTableIfExists(METHODS_TABLE_NAME);
 
   logger.log("Discovering applesauce packages...");
   const packagesDir = join(APPLESAUCE_LOCAL_PATH, "packages");
@@ -236,6 +224,7 @@ export async function rebuildMethods(): Promise<void> {
           methodCount++;
         }
       } catch (error) {
+        if (incremental) throw error;
         logger.error(`  ⚠ Failed to parse ${filePath}: ${error}`);
       }
     }
@@ -246,12 +235,8 @@ export async function rebuildMethods(): Promise<void> {
   logger.log(`\nTotal methods extracted: ${allDocuments.length}`);
   logger.log("Adding methods to database...");
 
-  // Add the documents to the table using LangChain
-  const embeddings = await getEmbeddings();
-  await LanceDB.fromDocuments(allDocuments, embeddings, {
-    tableName: METHODS_TABLE_NAME,
-    uri: DB_PATH,
-  });
+  // Synchronize the extracted documents with the vector table.
+  await ingest(METHODS_TABLE_NAME, allDocuments, incremental);
 
   logger.log(`✓ Successfully rebuilt ${allDocuments.length} methods`);
 }
@@ -273,12 +258,12 @@ export default new Command().description(
 ).command(
   "docs",
   "Rebuild documentation database from scratch",
-).action(rebuildDocs).command(
+).action(() => rebuildDocs()).command(
   "examples",
   "Rebuild examples database from scratch",
-).action(rebuildExamples).command(
+).action(() => rebuildExamples()).command(
   "methods",
   "Rebuild exported methods database from scratch",
 ).action(
-  rebuildMethods,
+  () => rebuildMethods(),
 );

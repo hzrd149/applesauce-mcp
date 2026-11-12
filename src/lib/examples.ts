@@ -4,11 +4,11 @@
  */
 
 import { exists } from "@std/fs";
-import { walk } from "@std/fs/walk";
 import { relative } from "@std/path";
 import { EXAMPLES_ROOT } from "../const.ts";
 import { isApplesauceRepoValid } from "./git.ts";
 import { parseMetadata } from "./jsdoc-metadata.ts";
+import { FileCatalog } from "./file-catalog.ts";
 
 /** Minimal example info for listing examples in MCP tools */
 export interface ExampleInfo {
@@ -25,6 +25,17 @@ export interface ExampleContent {
 /** Match .ts and .tsx example files */
 const EXAMPLE_FILE_REGEX = /\.(ts|tsx)$/;
 const EXAMPLE_EXTENSIONS = [".ts", ".tsx"];
+const catalog = new FileCatalog<ExampleInfo>(
+  EXAMPLES_ROOT,
+  EXAMPLE_FILE_REGEX,
+  (path, content) => {
+    const name = relative(EXAMPLES_ROOT, path).replace(/\.[^.]+$/, "");
+    return {
+      name,
+      description: parseMetadata(content).metadata?.description || undefined,
+    };
+  },
+);
 
 /**
  * List all examples from the applesauce repo filesystem.
@@ -39,33 +50,7 @@ export async function listExamples(): Promise<ExampleInfo[]> {
     );
   }
 
-  const results: ExampleInfo[] = [];
-
-  for await (
-    const entry of walk(EXAMPLES_ROOT, {
-      includeDirs: false,
-      match: [EXAMPLE_FILE_REGEX],
-    })
-  ) {
-    if (!entry.path || !entry.isFile) continue;
-
-    const relativePath = relative(EXAMPLES_ROOT, entry.path);
-    const name = relativePath.replace(/\.[^.]+$/, "");
-
-    let description: string | undefined;
-    try {
-      const content = await Deno.readTextFile(entry.path);
-      const { metadata } = parseMetadata(content);
-      if (metadata?.description) {
-        description = metadata.description;
-      }
-    } catch {
-      // ignore read errors; description stays undefined
-    }
-
-    results.push({ name, description });
-  }
-
+  const results = await catalog.list();
   results.sort((a, b) => a.name.localeCompare(b.name));
   return results;
 }

@@ -4,11 +4,11 @@
  */
 
 import { exists } from "@std/fs";
-import { walk } from "@std/fs/walk";
 import { extractYaml, test as hasFrontMatter } from "@std/front-matter";
 import { relative, resolve } from "@std/path";
 import { DOCS_ROOT } from "../const.ts";
 import { isApplesauceRepoValid } from "./git.ts";
+import { FileCatalog } from "./file-catalog.ts";
 
 /** Doc info for listing (path, category, optional title/description from front-matter) */
 export interface DocInfo {
@@ -27,6 +27,15 @@ export interface DocContent {
 
 /** Match .md files */
 const DOC_FILE_REGEX = /\.md$/;
+const catalog = new FileCatalog<DocInfo>(
+  DOCS_ROOT,
+  DOC_FILE_REGEX,
+  (path, content) => {
+    const id = pathToId(relative(DOCS_ROOT, path));
+    const { title, description } = parseFrontMatter(content);
+    return { id, category: categoryFromPath(id), title, description };
+  },
+);
 
 /** Strip .md extension from path to form doc id (e.g. "core/event-store.md" -> "core/event-store"). */
 function pathToId(path: string): string {
@@ -78,33 +87,7 @@ export async function listDocs(): Promise<DocInfo[]> {
     );
   }
 
-  const results: DocInfo[] = [];
-
-  for await (
-    const entry of walk(DOCS_ROOT, {
-      includeDirs: false,
-      match: [DOC_FILE_REGEX],
-    })
-  ) {
-    if (!entry.path || !entry.isFile) continue;
-
-    const id = pathToId(relative(DOCS_ROOT, entry.path));
-    const category = categoryFromPath(id);
-
-    let title: string | undefined;
-    let description: string | undefined;
-    try {
-      const content = await Deno.readTextFile(entry.path);
-      const parsed = parseFrontMatter(content);
-      title = parsed.title;
-      description = parsed.description;
-    } catch {
-      // ignore read errors; title/description stay undefined
-    }
-
-    results.push({ id: id, category, title, description });
-  }
-
+  const results = await catalog.list();
   results.sort((a, b) => a.id.localeCompare(b.id));
   return results;
 }

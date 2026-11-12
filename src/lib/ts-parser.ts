@@ -31,24 +31,13 @@ export function parseTypeScriptFile(
   packageRoot: string,
   compilerOptions?: ts.CompilerOptions,
 ): ExtractedMethod[] {
-  // Create a TypeScript program with a single file
-  const program = ts.createProgram({
-    rootNames: [filePath],
-    options: compilerOptions || {
-      target: ts.ScriptTarget.ES2022,
-      module: ts.ModuleKind.NodeNext,
-      moduleResolution: ts.ModuleResolutionKind.NodeNext,
-      allowJs: false,
-      skipLibCheck: true,
-    },
-  });
-
-  const sourceFile = program.getSourceFile(filePath);
-  if (!sourceFile) {
-    throw new Error(`Could not load source file: ${filePath}`);
-  }
-
-  const checker = program.getTypeChecker();
+  // Extraction only uses syntax; loading imports and binding types is unnecessary.
+  const sourceFile = ts.createSourceFile(
+    filePath,
+    Deno.readTextFileSync(filePath),
+    compilerOptions?.target ?? ts.ScriptTarget.ES2022,
+    true,
+  );
   const methods: ExtractedMethod[] = [];
   const relativeSourceFile = filePath.replace(packageRoot + "/", "");
 
@@ -66,7 +55,6 @@ export function parseTypeScriptFile(
             node.name,
             "function",
             relativeSourceFile,
-            checker,
           ),
         );
       }
@@ -80,7 +68,6 @@ export function parseTypeScriptFile(
             node.name,
             "class",
             relativeSourceFile,
-            checker,
           ),
         );
 
@@ -96,7 +83,6 @@ export function parseTypeScriptFile(
                 member.name,
                 "method",
                 relativeSourceFile,
-                checker,
               );
               methodInfo.methodName = `${node.name!.text}.${member.name.text}`;
               methodInfo.className = node.name!.text;
@@ -115,7 +101,6 @@ export function parseTypeScriptFile(
             node.name,
             "interface",
             relativeSourceFile,
-            checker,
           ),
         );
       }
@@ -129,7 +114,6 @@ export function parseTypeScriptFile(
             node.name,
             "type",
             relativeSourceFile,
-            checker,
           ),
         );
       }
@@ -146,23 +130,12 @@ export function parseTypeScriptFile(
                   decl.name,
                   "const",
                   relativeSourceFile,
-                  checker,
                 ),
               );
             }
           },
         );
       }
-    } // Handle named exports: export { foo, bar }
-    else if (
-      ts.isExportDeclaration(node) && node.exportClause &&
-      ts.isNamedExports(node.exportClause)
-    ) {
-      node.exportClause.elements.forEach((element: ts.ExportSpecifier) => {
-        // Track re-exports but don't extract details (they'll be found in original file)
-        const exportName = element.name.text;
-        // This is a re-export, we'll handle it by following the export chain
-      });
     }
 
     // Continue visiting child nodes
@@ -181,7 +154,6 @@ function extractMethodInfo(
   nameNode: ts.Identifier,
   kind: ExtractedMethod["kind"],
   sourceFile: string,
-  _checker: ts.TypeChecker,
 ): ExtractedMethod {
   const methodName = nameNode.text;
   const signature = getSignature(node);
@@ -252,7 +224,7 @@ function getSignature(node: ts.Node): string {
  * Extract JSDoc comment from a node
  */
 function getJSDocComment(node: ts.Node): string {
-  const jsDocs = (node as any).jsDoc as ts.JSDoc[] | undefined;
+  const jsDocs = (node as ts.Node & { jsDoc?: ts.JSDoc[] }).jsDoc;
   if (!jsDocs || jsDocs.length === 0) return "";
 
   // Combine all JSDoc comments
@@ -331,7 +303,7 @@ export async function parsePackageJson(packageRoot: string): Promise<{
 export function mapSourceToExportPath(
   sourceFile: string,
   exports: Record<string, unknown>,
-  packageRoot: string,
+  _packageRoot: string,
 ): string | undefined {
   // Normalize the source file path
   const normalizedSource = sourceFile.replace(/\\/g, "/");
@@ -349,7 +321,7 @@ export function mapSourceToExportPath(
       if (importPath) {
         // Convert dist path to src path
         // e.g., "./dist/helpers/index.js" -> "src/helpers/index.ts"
-        let srcPath = importPath
+        const srcPath = importPath
           .replace("./dist/", "src/")
           .replace(/\.js$/, ".ts")
           .replace(/\.d\.ts$/, ".ts");

@@ -54,9 +54,9 @@ export async function mcpCommand(
       // Only rebuild if there were actual changes pulled
       logger.log("Rebuilding databases with updated content...");
       try {
-        await rebuildDocs();
-        await rebuildExamples();
-        await rebuildMethods();
+        await rebuildDocs(true);
+        await rebuildExamples(true);
+        await rebuildMethods(true);
         logger.log("✓ Databases rebuilt successfully");
       } catch (error) {
         logger.error(

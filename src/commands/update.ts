@@ -58,9 +58,9 @@ async function update(options: {
       "\nRebuilding databases with updated content...\n",
     );
     try {
-      await rebuildDocs();
-      await rebuildExamples();
-      await rebuildMethods();
+      await rebuildDocs(true);
+      await rebuildExamples(true);
+      await rebuildMethods(true);
       console.log("\n✓ Databases rebuilt successfully");
     } catch (error) {
       console.error(
