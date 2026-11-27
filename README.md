@@ -253,8 +253,16 @@ cd applesauce-mcp
 deno task cli
 
 # Or run in HTTP mode
-deno task cli -- --mode http --port 3000
+deno task cli -- --mode http --host 127.0.0.1 --port 3000
 ```
+
+The CLI defaults to `--host 0.0.0.0` (all IPv4 interfaces). Use
+`--host 127.0.0.1` to restrict HTTP access to loopback.
+
+The NixOS module defaults to `services.applesauce-mcp.host = "127.0.0.1"`. For
+direct remote access, set `host = "0.0.0.0"` (or `"::"` for IPv6) and configure
+`openFirewall` as needed. The example VM explicitly uses `0.0.0.0` so QEMU's
+host-to-guest port forwarding works.
 
 The first time you run the server, it will automatically:
 

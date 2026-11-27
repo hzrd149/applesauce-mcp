@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## Unreleased
+
+- Add `--host` to configure the HTTP bind address (CLI default: `0.0.0.0`).
+- Add `services.applesauce-mcp.host`, defaulting to `127.0.0.1`. Set it
+  explicitly for remote access; the example VM uses `0.0.0.0` for forwarding.
+- Enable write permission in the default Deno permission set so packaged setup
+  and indexing can write repository, database, and cache files.
+- Update deno2nix to `e81554b` so the packaged wrapper enables vendored
+  dependencies and can start with an empty Deno cache.
+- Downstream users applying source overrides for these fixes (including Outpost)
+  must remove those overrides when updating to this revision.
+
 ## 0.5.5 - 2026-11-12
 
 - Speed up method indexing with syntax-only TypeScript parsing.

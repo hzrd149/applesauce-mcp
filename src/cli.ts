@@ -16,6 +16,9 @@ await new Command().name("applesauce-mcp")
     "Start MCP in SSE mode",
     { default: "stdio" },
   ).option("--port <port:number>", "Port for HTTP server", { default: 3000 })
+  .option("--host <host:string>", "Bind address for HTTP server", {
+    default: "0.0.0.0",
+  })
   .option(
     "--update",
     "Update applesauce repository before starting server",
@@ -29,10 +32,11 @@ await new Command().name("applesauce-mcp")
     "applesauce-mcp --update",
   )
   .action(
-    async ({ mode, port, update }) => {
+    async ({ mode, port, host, update }) => {
       await mcpCommand({
         mode,
         port,
+        host,
         update,
       });
     },

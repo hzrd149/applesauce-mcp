@@ -16,6 +16,7 @@ import { rebuildDocs, rebuildExamples, rebuildMethods } from "./rebuild.ts";
 export interface MCPCommandOptions {
   mode?: "stdio" | "http";
   port?: number;
+  host?: string;
   update?: boolean;
 }
 
@@ -27,6 +28,7 @@ export async function mcpCommand(
 ): Promise<void> {
   const mode = options.mode || "stdio";
   const port = options.port || 3000;
+  const host = options.host ?? "0.0.0.0";
 
   // Set silent mode for stdio to prevent corrupting MCP protocol
   logger.setSilentMode(mode === "stdio");
@@ -76,9 +78,10 @@ export async function mcpCommand(
 
   // Start server with appropriate transport
   if (mode === "http") {
-    logger.log(`🚀 Starting MCP server on http://localhost:${port}`);
-    logger.log(`   MCP endpoint: http://localhost:${port}/mcp`);
-    logger.log(`   Health check: http://localhost:${port}/health`);
+    const urlHost = host.includes(":") ? `[${host}]` : host;
+    logger.log(`🚀 Starting MCP server on http://${urlHost}:${port}`);
+    logger.log(`   MCP endpoint: http://${urlHost}:${port}/mcp`);
+    logger.log(`   Health check: http://${urlHost}:${port}/health`);
     logger.log(`   Repository: ${APPLESAUCE_LOCAL_PATH}`);
     logger.log(`   Database: ${DB_PATH}`);
 
@@ -115,9 +118,11 @@ export async function mcpCommand(
 
     // Start HTTP server
     Deno.serve({
+      hostname: host,
       port,
       onListen: ({ hostname, port }) => {
-        logger.log(`✅ Server listening on http://${hostname}:${port}`);
+        const urlHost = hostname.includes(":") ? `[${hostname}]` : hostname;
+        logger.log(`✅ Server listening on http://${urlHost}:${port}`);
       },
     }, app.fetch);
   } else {

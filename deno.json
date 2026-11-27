@@ -49,6 +49,7 @@
       "sys": true,
       "env": true,
       "read": true,
+      "write": true,
       "ffi": true,
       "net": true,
       "run": true

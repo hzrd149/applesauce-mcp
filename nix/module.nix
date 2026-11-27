@@ -3,6 +3,7 @@ self:
   config,
   lib,
   pkgs,
+  utils,
   ...
 }:
 let
@@ -47,6 +48,17 @@ in
       '';
     };
 
+    host = lib.mkOption {
+      type = lib.types.str;
+      default = "127.0.0.1";
+      example = "0.0.0.0";
+      description = ''
+        Bind address for the MCP HTTP server. Defaults to loopback for use
+        behind a reverse proxy. Set to "0.0.0.0" or "::" for remote access;
+        openFirewall alone does not change the bind address.
+      '';
+    };
+
     port = lib.mkOption {
       type = lib.types.port;
       default = 3000;
@@ -81,7 +93,7 @@ in
       restartTriggers = [ cfg.environmentFile ];
 
       serviceConfig = {
-        ExecStart = "${lib.getExe cfg.package} --mode http --port ${toString cfg.port}${lib.optionalString cfg.autoUpdate " --update"}";
+        ExecStart = "${lib.getExe cfg.package} --mode http --host ${utils.escapeSystemdExecArg cfg.host} --port ${toString cfg.port}${lib.optionalString cfg.autoUpdate " --update"}";
         Restart = "on-failure";
         RestartSec = 5;
 

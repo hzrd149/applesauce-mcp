@@ -9,6 +9,8 @@
   # This is a complete demonstration VM, not a production server baseline.
   services.applesauce-mcp = {
     enable = true;
+    # QEMU port forwarding reaches the guest's network interface, not loopback.
+    host = "0.0.0.0";
     openFirewall = true;
     autoUpdate = true;
 
