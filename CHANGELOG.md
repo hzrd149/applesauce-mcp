@@ -2,7 +2,7 @@
 
 All notable changes to this project will be documented in this file.
 
-## Unreleased
+## 0.5.6 - 2026-11-27
 
 - Add `--host` to configure the HTTP bind address (CLI default: `0.0.0.0`).
 - Add `services.applesauce-mcp.host`, defaulting to `127.0.0.1`. Set it
@@ -12,7 +12,7 @@ All notable changes to this project will be documented in this file.
 - Update deno2nix to `e81554b` so the packaged wrapper enables vendored
   dependencies and can start with an empty Deno cache.
 - Downstream users applying source overrides for these fixes (including Outpost)
-  must remove those overrides when updating to this revision.
+  must remove those overrides when updating to 0.5.6.
 
 ## 0.5.5 - 2026-11-12
 
